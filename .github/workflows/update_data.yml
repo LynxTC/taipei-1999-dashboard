@@ -12,16 +12,19 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
 jobs:
-  fetch-and-deploy:
+  fetch-and-build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: 檢出儲存庫 (Checkout repository)
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: 設定 Python 3.x 環境
         uses: actions/setup-python@v4
@@ -42,7 +45,8 @@ jobs:
           # 檢查是否有檔案變更，若有才執行 commit & push
           if ! git diff --staged --quiet; then
             git commit -m "chore: 自動更新每日派工數據"
-            git push
+            git pull --rebase origin main
+            git push origin HEAD:main
           else
             echo "資料無變更，無需提交。"
           fi
@@ -62,6 +66,14 @@ jobs:
         with:
           path: './dist'
 
+  deploy:
+    needs: fetch-and-build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
       - name: 部署至 GitHub Pages (Deploy to GitHub Pages)
         id: deployment
         uses: actions/deploy-pages@v4
